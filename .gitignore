@@ -1,0 +1,17 @@
+
+# Java compiled files
+*.class
+bin/
+out/
+
+# macOS files
+.DS_Store
+
+# VS Code temporary files
+.vscode/
+
+# Runtime data
+coaching-data.dat
+
+# Logs
+*.log
