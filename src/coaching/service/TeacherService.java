@@ -14,13 +14,13 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ExecutionException;
 
 public class TeacherService {
 
     private final TeacherDAO teacherDAO = new TeacherDAO();
     private final PayrollDAO payrollDAO = new PayrollDAO();
 
-    // Register teacher
     public int registerTeacher(
             String name,
             String phone,
@@ -45,24 +45,19 @@ public class TeacherService {
         }
     }
 
-    // View all teachers
     public List<Teacher> getAllTeachers() throws SQLException {
-
         try (Connection connection = DBConnection.getConnection()) {
             return teacherDAO.getAllTeachers(connection);
         }
     }
 
-    // Search teacher
     public Teacher searchTeacher(int teacherId) throws SQLException {
-
         try (Connection connection = DBConnection.getConnection()) {
             return teacherDAO.searchTeacher(connection, teacherId);
         }
     }
 
-    // Process payroll concurrently
-    public void processMonthlyPayroll(
+    public String processMonthlyPayroll(
             String payMonth,
             double bonus,
             double deductions) throws Exception {
@@ -81,23 +76,28 @@ public class TeacherService {
         List<Teacher> teachers = getAllTeachers();
 
         if (teachers.isEmpty()) {
-            System.out.println("No active teachers found.");
-            return;
+            throw new IllegalStateException(
+                    "No active teachers found.");
         }
 
-        ExecutorService executor =
-                Executors.newFixedThreadPool(3);
+        for (Teacher teacher : teachers) {
+            if (teacher.getMonthlySalary() + bonus - deductions < 0) {
+                throw new IllegalArgumentException(
+                        "Deductions exceed salary for " + teacher.getName());
+            }
+        }
 
+        ExecutorService executor = Executors.newFixedThreadPool(3);
         List<Future<String>> results = new ArrayList<>();
 
-        try {
+        int generated = 0;
+        int skipped = 0;
 
+        try {
             for (Teacher teacher : teachers) {
 
                 Callable<String> task = () -> {
-
-                    try (Connection connection =
-                            DBConnection.getConnection()) {
+                    try (Connection connection = DBConnection.getConnection()) {
 
                         payrollDAO.insertPayroll(
                                 connection,
@@ -109,21 +109,19 @@ public class TeacherService {
                         );
 
                         double netSalary =
-                                teacher.getMonthlySalary()
-                                + bonus - deductions;
+                                teacher.getMonthlySalary() + bonus - deductions;
 
-                        return "Teacher ID " + teacher.getId()
-                                + " (" + teacher.getName()
-                                + "): Payroll saved. Net salary = ₹"
-                                + netSalary;
+                        return "GENERATED: " + teacher.getName()
+                                + " | Net Salary: ₹" + netSalary;
 
                     } catch (SQLException e) {
 
-                        if (e.getMessage() != null
-                                && e.getMessage().contains("Duplicate")) {
-                            return "Teacher ID " + teacher.getId()
-                                    + ": Payroll already exists for "
-                                    + payMonth;
+                        if (e.getErrorCode() == 1062
+                                || (e.getSQLState() != null
+                                && e.getSQLState().startsWith("23"))) {
+
+                            return "SKIPPED: " + teacher.getName()
+                                    + " already has payroll for " + payMonth;
                         }
 
                         throw e;
@@ -133,9 +131,32 @@ public class TeacherService {
                 results.add(executor.submit(task));
             }
 
-            for (Future<String> result : results) {
-                System.out.println(result.get());
+            StringBuilder report = new StringBuilder();
+            report.append("Payroll Month: ").append(payMonth).append("\n\n");
+
+            for (Future<String> future : results) {
+                try {
+                    String message = future.get();
+                    report.append(message).append("\n");
+
+                    if (message.startsWith("GENERATED:")) {
+                        generated++;
+                    } else {
+                        skipped++;
+                    }
+
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause();
+                    throw new Exception(
+                            cause == null ? e.getMessage() : cause.getMessage(),
+                            cause == null ? e : cause);
+                }
             }
+
+            report.append("\nGenerated: ").append(generated);
+            report.append("\nSkipped: ").append(skipped);
+
+            return report.toString();
 
         } finally {
             executor.shutdown();

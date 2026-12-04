@@ -19,15 +19,17 @@ public class PayrollDAO {
 
         double netSalary = basicSalary + bonus - deductions;
 
-        if (bonus < 0 || deductions < 0 || netSalary < 0) {
+        if (basicSalary <= 0 || bonus < 0
+                || deductions < 0 || netSalary < 0) {
             throw new IllegalArgumentException(
-                    "Invalid bonus, deductions or net salary.");
+                    "Invalid salary, bonus or deductions.");
         }
 
-        String sql = "INSERT INTO payroll_records "
-                + "(teacher_id, pay_month, basic_salary, bonus, "
-                + "deductions, net_salary, payment_date, payroll_status) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, 'PROCESSED')";
+        String sql =
+                "INSERT INTO payroll_records " +
+                "(teacher_id, pay_month, basic_salary, bonus, " +
+                "deductions, net_salary, payment_date, payroll_status) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, 'GENERATED')";
 
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
 

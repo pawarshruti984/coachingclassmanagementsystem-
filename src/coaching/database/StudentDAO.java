@@ -11,31 +11,33 @@ import java.time.LocalDate;
 public class StudentDAO {
 
     public boolean insertStudent(
-            Connection connection,
-            String studentId,
-            String studentName,
-            int age,
-            String phone,
-            String email,
-            String schoolName) throws SQLException {
+        Connection connection,
+        String studentId,
+        String studentName,
+        int age,
+        String phone,
+        String email,
+        String schoolName) throws SQLException {
 
-        String sql = "INSERT INTO students "
-                + "(student_id, student_name, age, phone, email, admission_date, school_name) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+    String sql = "INSERT INTO students "
+            + "(student_id, student_name, age, phone, email, "
+            + "school_name, admission_date) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?)";
 
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+    try (PreparedStatement ps =
+                 connection.prepareStatement(sql)) {
 
-            ps.setString(1, studentId);
-            ps.setString(2, studentName);
-            ps.setInt(3, age);
-            ps.setString(4, phone);
-            ps.setString(5, email);
-            ps.setDate(6, Date.valueOf(LocalDate.now()));
-            ps.setString(7, schoolName);
+        ps.setString(1, studentId);
+        ps.setString(2, studentName);
+        ps.setInt(3, age);
+        ps.setString(4, phone);
+        ps.setString(5, email);
+        ps.setString(6, schoolName);
+        ps.setDate(7, Date.valueOf(LocalDate.now()));
 
-            return ps.executeUpdate() == 1;
-        }
+        return ps.executeUpdate() == 1;
     }
+}
 
     public boolean studentExists(
             Connection connection,

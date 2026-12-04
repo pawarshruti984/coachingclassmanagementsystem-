@@ -175,8 +175,10 @@ public class Student extends Person {
     }
 
     public Set<CourseType> getEnrolledCourses() {
-        return EnumSet.copyOf(enrolledCourses);
-    }
+    return enrolledCourses.isEmpty()
+            ? EnumSet.noneOf(CourseType.class)
+            : EnumSet.copyOf(enrolledCourses);
+}
 
     public Set<Integer> getStandards() {
         return new TreeSet<>(standards);
