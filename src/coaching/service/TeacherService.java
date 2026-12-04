@@ -21,6 +21,7 @@ public class TeacherService {
     private final TeacherDAO teacherDAO = new TeacherDAO();
     private final PayrollDAO payrollDAO = new PayrollDAO();
 
+    // Register new teacher
     public int registerTeacher(
             String name,
             String phone,
@@ -45,18 +46,43 @@ public class TeacherService {
         }
     }
 
+    // Get all active teachers
     public List<Teacher> getAllTeachers() throws SQLException {
+
         try (Connection connection = DBConnection.getConnection()) {
             return teacherDAO.getAllTeachers(connection);
         }
     }
 
+    // Search active teacher
     public Teacher searchTeacher(int teacherId) throws SQLException {
+
         try (Connection connection = DBConnection.getConnection()) {
             return teacherDAO.searchTeacher(connection, teacherId);
         }
     }
 
+    // Deactivate teacher without deleting database history
+    public boolean deactivateTeacher(int teacherId) throws SQLException {
+
+        if (teacherId <= 0) {
+            throw new IllegalArgumentException("Invalid Teacher ID.");
+        }
+
+        try (Connection connection = DBConnection.getConnection()) {
+            return teacherDAO.deactivateTeacher(connection, teacherId);
+        }
+    }
+
+    // View inactive teachers
+    public List<Teacher> getInactiveTeachers() throws SQLException {
+
+        try (Connection connection = DBConnection.getConnection()) {
+            return teacherDAO.getInactiveTeachers(connection);
+        }
+    }
+
+    // Process monthly payroll using multithreading
     public String processMonthlyPayroll(
             String payMonth,
             double bonus,
@@ -64,6 +90,7 @@ public class TeacherService {
 
         if (payMonth == null
                 || !payMonth.matches("\\d{4}-(0[1-9]|1[0-2])")) {
+
             throw new IllegalArgumentException(
                     "Month must be in YYYY-MM format.");
         }
@@ -81,9 +108,11 @@ public class TeacherService {
         }
 
         for (Teacher teacher : teachers) {
+
             if (teacher.getMonthlySalary() + bonus - deductions < 0) {
                 throw new IllegalArgumentException(
-                        "Deductions exceed salary for " + teacher.getName());
+                        "Deductions exceed salary for "
+                                + teacher.getName());
             }
         }
 
@@ -94,10 +123,13 @@ public class TeacherService {
         int skipped = 0;
 
         try {
+
             for (Teacher teacher : teachers) {
 
                 Callable<String> task = () -> {
-                    try (Connection connection = DBConnection.getConnection()) {
+
+                    try (Connection connection =
+                                 DBConnection.getConnection()) {
 
                         payrollDAO.insertPayroll(
                                 connection,
@@ -109,7 +141,8 @@ public class TeacherService {
                         );
 
                         double netSalary =
-                                teacher.getMonthlySalary() + bonus - deductions;
+                                teacher.getMonthlySalary()
+                                        + bonus - deductions;
 
                         return "GENERATED: " + teacher.getName()
                                 + " | Net Salary: ₹" + netSalary;
@@ -121,7 +154,8 @@ public class TeacherService {
                                 && e.getSQLState().startsWith("23"))) {
 
                             return "SKIPPED: " + teacher.getName()
-                                    + " already has payroll for " + payMonth;
+                                    + " already has payroll for "
+                                    + payMonth;
                         }
 
                         throw e;
@@ -132,10 +166,14 @@ public class TeacherService {
             }
 
             StringBuilder report = new StringBuilder();
-            report.append("Payroll Month: ").append(payMonth).append("\n\n");
+
+            report.append("Payroll Month: ")
+                    .append(payMonth).append("\n\n");
 
             for (Future<String> future : results) {
+
                 try {
+
                     String message = future.get();
                     report.append(message).append("\n");
 
@@ -146,9 +184,13 @@ public class TeacherService {
                     }
 
                 } catch (ExecutionException e) {
+
                     Throwable cause = e.getCause();
+
                     throw new Exception(
-                            cause == null ? e.getMessage() : cause.getMessage(),
+                            cause == null
+                                    ? e.getMessage()
+                                    : cause.getMessage(),
                             cause == null ? e : cause);
                 }
             }

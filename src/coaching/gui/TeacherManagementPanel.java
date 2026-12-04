@@ -32,6 +32,10 @@ public class TeacherManagementPanel extends JPanel {
 
     private JTable teacherTable;
     private DefaultTableModel tableModel;
+    private JLabel tableHeading;
+
+    // Tracks whether active or inactive teachers are displayed
+    private boolean showingInactive = false;
 
     public TeacherManagementPanel() {
 
@@ -151,101 +155,135 @@ public class TeacherManagementPanel extends JPanel {
     }
 
     // TEACHER LIST
-    private JPanel createTeacherList() {
+    
+private JPanel createTeacherList() {
 
-        JPanel panel = new JPanel(new BorderLayout(12, 15));
-        panel.setBackground(WHITE);
+    JPanel panel = new JPanel(new BorderLayout(12, 15));
+    panel.setBackground(WHITE);
 
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(BORDER, 1),
-                BorderFactory.createEmptyBorder(22, 22, 22, 22)
-        ));
+    panel.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(BORDER, 1),
+            BorderFactory.createEmptyBorder(22, 22, 22, 22)
+    ));
 
-        JLabel heading = new JLabel("Registered Teachers");
-        heading.setFont(new Font("Arial", Font.BOLD, 21));
-        heading.setForeground(DARK_TEXT);
+    tableHeading = new JLabel("Registered Active Teachers");
+    tableHeading.setFont(new Font("Arial", Font.BOLD, 21));
+    tableHeading.setForeground(DARK_TEXT);
 
-        // SEARCH AREA
-        JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 10));
-        searchPanel.setOpaque(false);
+    // FIRST ROW: SEARCH
+    JPanel searchPanel = new JPanel(
+            new FlowLayout(FlowLayout.LEFT, 8, 8));
+    searchPanel.setOpaque(false);
 
-        JLabel searchLabel = new JLabel("Teacher ID:");
-        searchLabel.setForeground(DARK_TEXT);
-        searchLabel.setFont(new Font("Arial", Font.BOLD, 13));
+    JLabel searchLabel = new JLabel("Teacher ID:");
+    searchLabel.setForeground(DARK_TEXT);
+    searchLabel.setFont(new Font("Arial", Font.BOLD, 13));
 
-        searchField = new JTextField(10);
-        searchField.setFont(new Font("Arial", Font.PLAIN, 14));
-        searchField.setPreferredSize(new Dimension(125, 36));
+    searchField = new JTextField(8);
+    searchField.setFont(new Font("Arial", Font.PLAIN, 14));
+    searchField.setPreferredSize(new Dimension(100, 36));
 
-        JButton searchButton = createButton("Search");
-        searchButton.addActionListener(e -> searchTeacher());
+    JButton searchButton = createButton("Search");
+    searchButton.addActionListener(e -> searchTeacher());
 
-        JButton refreshButton = createSecondaryButton("Show All");
-        refreshButton.addActionListener(e -> {
-            searchField.setText("");
-            loadTeachers();
-        });
+    searchField.addActionListener(e -> searchTeacher());
 
-        searchField.addActionListener(e -> searchTeacher());
+    searchPanel.add(searchLabel);
+    searchPanel.add(searchField);
+    searchPanel.add(searchButton);
 
-        searchPanel.add(searchLabel);
-        searchPanel.add(searchField);
-        searchPanel.add(searchButton);
-        searchPanel.add(refreshButton);
+    // SECOND ROW: TEACHER ACTIONS
+    JPanel actionPanel = new JPanel(
+            new FlowLayout(FlowLayout.LEFT, 8, 8));
+    actionPanel.setOpaque(false);
 
-        JPanel top = new JPanel(new BorderLayout());
-        top.setOpaque(false);
-        top.add(heading, BorderLayout.NORTH);
-        top.add(searchPanel, BorderLayout.SOUTH);
+    JButton refreshButton =
+            createSecondaryButton("Refresh Active");
 
-        // TABLE
-        String[] columns = {
-                "Teacher ID",
-                "Teacher Name",
-                "Phone Number",
-                "Subject",
-                "Monthly Salary (₹)"
-        };
+    refreshButton.addActionListener(e -> {
+        searchField.setText("");
+        loadTeachers();
+    });
 
-        tableModel = new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
-                return false;
-            }
-        };
+    JButton inactiveButton =
+            createSecondaryButton("View Inactive");
 
-        teacherTable = new JTable(tableModel);
-        teacherTable.setRowHeight(38);
-        teacherTable.setFont(new Font("Arial", Font.PLAIN, 13));
-        teacherTable.setForeground(DARK_TEXT);
-        teacherTable.setGridColor(BORDER);
-        teacherTable.setSelectionBackground(SIDEBAR_PINK);
-        teacherTable.setSelectionForeground(DARK_TEXT);
-        teacherTable.setFillsViewportHeight(true);
-        teacherTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+    inactiveButton.addActionListener(e -> loadInactiveTeachers());
 
-        teacherTable.getTableHeader().setFont(
-                new Font("Arial", Font.BOLD, 13));
+    JButton deactivateButton =
+            createButton("Deactivate Selected");
 
-        teacherTable.getTableHeader().setBackground(SIDEBAR_PINK);
-        teacherTable.getTableHeader().setForeground(DARK_TEXT);
-        teacherTable.getTableHeader().setReorderingAllowed(false);
+    deactivateButton.addActionListener(
+            e -> deactivateSelectedTeacher());
 
-        TableColumnModel columnModel = teacherTable.getColumnModel();
-        columnModel.getColumn(0).setPreferredWidth(75);
-        columnModel.getColumn(1).setPreferredWidth(150);
-        columnModel.getColumn(2).setPreferredWidth(120);
-        columnModel.getColumn(3).setPreferredWidth(120);
-        columnModel.getColumn(4).setPreferredWidth(145);
+    actionPanel.add(refreshButton);
+    actionPanel.add(inactiveButton);
+    actionPanel.add(deactivateButton);
 
-        JScrollPane scrollPane = new JScrollPane(teacherTable);
-        scrollPane.setBorder(BorderFactory.createLineBorder(BORDER));
+    // COMBINE TOOLBAR ROWS
+    JPanel toolbar = new JPanel();
+    toolbar.setOpaque(false);
+    toolbar.setLayout(new BoxLayout(toolbar, BoxLayout.Y_AXIS));
 
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(scrollPane, BorderLayout.CENTER);
+    toolbar.add(searchPanel);
+    toolbar.add(actionPanel);
 
-        return panel;
-    }
+    JPanel top = new JPanel(new BorderLayout());
+    top.setOpaque(false);
+    top.add(tableHeading, BorderLayout.NORTH);
+    top.add(toolbar, BorderLayout.SOUTH);
+
+    // TEACHER TABLE
+    String[] columns = {
+            "Teacher ID",
+            "Teacher Name",
+            "Phone Number",
+            "Subject",
+            "Monthly Salary (₹)"
+    };
+
+    tableModel = new DefaultTableModel(columns, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+    };
+
+    teacherTable = new JTable(tableModel);
+    teacherTable.setRowHeight(38);
+    teacherTable.setFont(new Font("Arial", Font.PLAIN, 13));
+    teacherTable.setForeground(DARK_TEXT);
+    teacherTable.setGridColor(BORDER);
+    teacherTable.setSelectionBackground(SIDEBAR_PINK);
+    teacherTable.setSelectionForeground(DARK_TEXT);
+    teacherTable.setFillsViewportHeight(true);
+    teacherTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+    teacherTable.setSelectionMode(
+            ListSelectionModel.SINGLE_SELECTION);
+
+    teacherTable.getTableHeader().setFont(
+            new Font("Arial", Font.BOLD, 13));
+
+    teacherTable.getTableHeader().setBackground(SIDEBAR_PINK);
+    teacherTable.getTableHeader().setForeground(DARK_TEXT);
+    teacherTable.getTableHeader().setReorderingAllowed(false);
+
+    TableColumnModel columnModel = teacherTable.getColumnModel();
+
+    columnModel.getColumn(0).setPreferredWidth(75);
+    columnModel.getColumn(1).setPreferredWidth(150);
+    columnModel.getColumn(2).setPreferredWidth(120);
+    columnModel.getColumn(3).setPreferredWidth(120);
+    columnModel.getColumn(4).setPreferredWidth(145);
+
+    JScrollPane scrollPane = new JScrollPane(teacherTable);
+    scrollPane.setBorder(BorderFactory.createLineBorder(BORDER));
+
+    panel.add(top, BorderLayout.NORTH);
+    panel.add(scrollPane, BorderLayout.CENTER);
+
+    return panel;
+}
 
     // PRIMARY BUTTON
     private JButton createButton(String text) {
@@ -261,8 +299,8 @@ public class TeacherManagementPanel extends JPanel {
         button.setBorderPainted(false);
         button.setFocusPainted(false);
 
-        button.setPreferredSize(new Dimension(125, 38));
-        button.setMinimumSize(new Dimension(100, 38));
+        button.setPreferredSize(new Dimension(145, 38));
+        button.setMinimumSize(new Dimension(110, 38));
         button.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
         return button;
@@ -294,6 +332,10 @@ public class TeacherManagementPanel extends JPanel {
 
         try {
 
+            if (showingInactive) {
+                loadTeachers();
+            }
+
             String name = nameField.getText().trim();
             String phone = phoneField.getText().trim();
             String subject = subjectField.getText().trim();
@@ -304,16 +346,14 @@ public class TeacherManagementPanel extends JPanel {
 
                 JOptionPane.showMessageDialog(
                         this,
-                        "Please fill all teacher details."
-                );
+                        "Please fill all teacher details.");
                 return;
             }
 
             if (!phone.matches("\\d{10}")) {
                 JOptionPane.showMessageDialog(
                         this,
-                        "Enter a valid 10-digit phone number."
-                );
+                        "Enter a valid 10-digit phone number.");
                 return;
             }
 
@@ -322,19 +362,17 @@ public class TeacherManagementPanel extends JPanel {
             if (!Double.isFinite(salary) || salary <= 0) {
                 JOptionPane.showMessageDialog(
                         this,
-                        "Salary must be greater than zero."
-                );
+                        "Salary must be greater than zero.");
                 return;
             }
 
             int teacherId = teacherService.registerTeacher(
-                    name, phone, subject, salary
-            );
+                    name, phone, subject, salary);
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Teacher registered successfully!\nTeacher ID: " + teacherId
-            );
+                    "Teacher registered successfully!\nTeacher ID: "
+                            + teacherId);
 
             clearForm();
             loadTeachers();
@@ -343,8 +381,7 @@ public class TeacherManagementPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Please enter a valid salary."
-            );
+                    "Please enter a valid salary.");
 
         } catch (IllegalArgumentException | SQLException e) {
 
@@ -352,13 +389,15 @@ public class TeacherManagementPanel extends JPanel {
                     this,
                     e.getMessage(),
                     "Registration Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // LOAD ALL TEACHERS
+    // LOAD ACTIVE TEACHERS
     private void loadTeachers() {
+
+        showingInactive = false;
+        tableHeading.setText("Registered Active Teachers");
 
         try {
 
@@ -376,13 +415,55 @@ public class TeacherManagementPanel extends JPanel {
                     this,
                     "Could not load teachers: " + e.getMessage(),
                     "Database Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // SEARCH TEACHER
+    // LOAD INACTIVE TEACHERS
+    private void loadInactiveTeachers() {
+
+        showingInactive = true;
+        tableHeading.setText("Inactive Teachers");
+
+        try {
+
+            tableModel.setRowCount(0);
+
+            searchField.setText("");
+
+            List<Teacher> teachers =
+                    teacherService.getInactiveTeachers();
+
+            for (Teacher teacher : teachers) {
+                addTeacherRow(teacher);
+            }
+
+            if (teachers.isEmpty()) {
+                JOptionPane.showMessageDialog(
+                        this,
+                        "No inactive teachers found.");
+            }
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Could not load inactive teachers: "
+                            + e.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // SEARCH ACTIVE TEACHER
     private void searchTeacher() {
+
+        if (showingInactive) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Click Show Active before searching active teachers.");
+            return;
+        }
 
         try {
 
@@ -391,8 +472,7 @@ public class TeacherManagementPanel extends JPanel {
             if (idText.isEmpty()) {
                 JOptionPane.showMessageDialog(
                         this,
-                        "Enter a Teacher ID to search."
-                );
+                        "Enter a Teacher ID to search.");
                 return;
             }
 
@@ -405,8 +485,7 @@ public class TeacherManagementPanel extends JPanel {
             if (teacher == null) {
                 JOptionPane.showMessageDialog(
                         this,
-                        "No teacher found with ID: " + id
-                );
+                        "No active teacher found with ID: " + id);
                 return;
             }
 
@@ -416,8 +495,7 @@ public class TeacherManagementPanel extends JPanel {
 
             JOptionPane.showMessageDialog(
                     this,
-                    "Teacher ID must be a number."
-            );
+                    "Teacher ID must be a number.");
 
         } catch (SQLException e) {
 
@@ -425,8 +503,81 @@ public class TeacherManagementPanel extends JPanel {
                     this,
                     "Search failed: " + e.getMessage(),
                     "Database Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // DEACTIVATE SELECTED TEACHER
+    private void deactivateSelectedTeacher() {
+
+        if (showingInactive) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Select an active teacher to deactivate.");
+            return;
+        }
+
+        int selectedRow = teacherTable.getSelectedRow();
+
+        if (selectedRow == -1) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please select a teacher from the table first.");
+            return;
+        }
+
+        int modelRow = teacherTable.convertRowIndexToModel(selectedRow);
+
+        int teacherId = Integer.parseInt(
+                tableModel.getValueAt(modelRow, 0).toString());
+
+        String teacherName =
+                tableModel.getValueAt(modelRow, 1).toString();
+
+        int choice = JOptionPane.showConfirmDialog(
+                this,
+                "Are you sure you want to deactivate "
+                        + teacherName + " (ID: " + teacherId + ")?\n\n"
+                        + "The teacher will be removed from the active list, "
+                        + "but previous payroll records will be preserved.",
+                "Confirm Teacher Deactivation",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        try {
+
+            boolean deactivated =
+                    teacherService.deactivateTeacher(teacherId);
+
+            if (deactivated) {
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Teacher deactivated successfully!\n"
+                                + "Previous payroll records are preserved.");
+
+                searchField.setText("");
+                loadTeachers();
+
+            } else {
+
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Teacher could not be deactivated. "
+                                + "They may already be inactive.");
+            }
+
+        } catch (SQLException e) {
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Deactivation failed: " + e.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 

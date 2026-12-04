@@ -95,4 +95,46 @@ public class TeacherDAO {
 
         return null;
     }
+    // Deactivate teacher without deleting payroll history
+public boolean deactivateTeacher(
+        Connection connection,
+        int teacherId) throws SQLException {
+
+    String sql =
+            "UPDATE teachers SET is_active = FALSE "
+            + "WHERE teacher_id = ? AND is_active = TRUE";
+
+    try (PreparedStatement ps = connection.prepareStatement(sql)) {
+
+        ps.setInt(1, teacherId);
+
+        return ps.executeUpdate() > 0;
+    }
+}
+// Retrieve inactive teachers
+public List<Teacher> getInactiveTeachers(Connection connection)
+        throws SQLException {
+
+    List<Teacher> teachers = new ArrayList<>();
+
+    String sql = "SELECT teacher_id, teacher_name, phone, "
+            + "subject, monthly_salary FROM teachers "
+            + "WHERE is_active = FALSE ORDER BY teacher_id";
+
+    try (PreparedStatement ps = connection.prepareStatement(sql);
+         ResultSet rs = ps.executeQuery()) {
+
+        while (rs.next()) {
+            teachers.add(new Teacher(
+                    rs.getInt("teacher_id"),
+                    rs.getString("teacher_name"),
+                    rs.getString("phone"),
+                    rs.getString("subject"),
+                    rs.getDouble("monthly_salary")
+            ));
+        }
+    }
+
+    return teachers;
+}
 }
